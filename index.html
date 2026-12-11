@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#03131f" />
+  <title>اسکنر اشعه ایکس نشریه انیاک — WebAR</title>
+  <script src="./libs/aframe.min.js"></script>
+  <script src="./libs/mindar-image-aframe.prod.js"></script>
+  <link rel="stylesheet" href="./css/ar-style.css" />
+</head>
+<body>
+
+  <canvas id="xrayLiveCanvas" width="1024" height="480" aria-hidden="true"></canvas>
+
+  <div id="bootOverlay" class="boot-overlay">
+    <div class="boot-card">
+      <div class="boot-chip" dir="ltr">ENIAC // WEBAR X-RAY</div>
+      <h1 class="boot-title">اسکنر اشعه ایکس نشریه انیاک</h1>
+      <p id="bootStatus" class="boot-status">در حال آماده‌سازی دوربین و موتور ردیابی...</p>
+      <div class="boot-loader">
+        <span class="boot-loader-bar"></span>
+      </div>
+      <p class="boot-tip">پس از باز شدن دوربین، گوشی را مستقیم روی کادر خودروی صفحه داخل جلد پشت نگه دارید.</p>
+      <button id="btnBootFallback" type="button" class="btn-secondary">باز کردن حالت لمسی (بدون دوربین)</button>
+    </div>
+  </div>
+
+  <div id="hudOverlay" class="hud-overlay">
+    <header class="hud-top">
+      <div class="brand-pill" dir="ltr">ENIAC // X-RAY</div>
+      <div id="statusPill" class="status-pill">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">دوربین را روی خودروی نشریه بگیرید...</span>
+      </div>
+    </header>
+
+    <div id="scanReticle" class="scan-reticle" aria-hidden="true">
+      <span class="reticle-corner tl"></span>
+      <span class="reticle-corner tr"></span>
+      <span class="reticle-corner bl"></span>
+      <span class="reticle-corner br"></span>
+      <span class="reticle-beam"></span>
+      <span class="reticle-label">کادر خودرو را داخل این قاب قرار دهید</span>
+    </div>
+
+    <section id="arControls" class="ar-controls">
+      <div class="control-actions">
+        <button id="btnAutoScan" type="button" class="ctrl-btn is-active">اسکن لیزری: روشن</button>
+        <button id="btnToggleHud3d" type="button" class="ctrl-btn is-active">برچسب 3D: روشن</button>
+        <button id="btnOpenFallback" type="button" class="ctrl-btn">حالت بدون دوربین</button>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-row">
+          <div class="slider-head">
+            <label for="slXrayReveal">پرده اسکن اشعه ایکس</label>
+            <span id="valScanRange" dir="ltr">100%</span>
+          </div>
+          <input id="slXrayReveal" type="range" min="0" max="100" value="100" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <label for="slXrayOpacity">شفافیت شاسی</label>
+            <span id="valOpacity" dir="ltr">94%</span>
+          </div>
+          <input id="slXrayOpacity" type="range" min="15" max="100" value="94" />
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="fallbackOverlay" class="fallback-overlay is-hidden" role="dialog" aria-modal="true" aria-label="حالت مقایسه لمسی بدون دوربین">
+    <div class="fb-header">
+      <div>
+        <div class="fb-kicker" dir="ltr">OFFLINE // TOUCH X-RAY</div>
+        <h2 class="fb-title">مقایسه لمسی اشعه ایکس (بدون دوربین)</h2>
+      </div>
+      <button id="btnCloseFallback" type="button" class="fb-close">بازگشت به دوربین</button>
+    </div>
+
+    <div class="fb-stage-shell">
+      <div id="fallbackStage" class="fb-stage">
+        <img id="fbBaseImg" src="./assets/target-car.png" alt="تصویر خودروی نشریه" />
+        <div id="fbXrayLayer" class="fb-xray-layer">
+          <img id="fbXrayImg" src="./assets/xray-chassis.png" alt="لایه اشعه ایکس شاسی قدیمی" />
+          <img id="fbHudImg" src="./assets/hud-labels.png" alt="برچسب‌های فنی شاسی" />
+        </div>
+        <div id="fbLaserLine" class="fb-laser-line"></div>
+      </div>
+    </div>
+
+    <div class="fb-controls">
+      <div class="slider-head">
+        <label for="slFallbackSplit">اسلایدر اسکن اشعه ایکس را بکشید</label>
+        <span id="valFbSplit" dir="ltr">55%</span>
+      </div>
+      <input id="slFallbackSplit" type="range" min="0" max="100" value="55" />
+      <div class="fb-footer-row">
+        <button id="btnFbHudToggle" type="button" class="ctrl-btn is-active">نمایش برچسب‌های فنی: روشن</button>
+        <span class="fb-note">نشریه علمی ـ دانشجویی انیاک • زرند</span>
+      </div>
+    </div>
+  </div>
+
+  <a-scene
+    id="arScene"
+    mindar-image="imageTargetSrc: ./assets/targets.mind; filterMinCF: 0.0008; filterBeta: 0.008; warmupTolerance: 3; missTolerance: 5; uiLoading: no; uiScanning: no; uiError: no;"
+    color-space="sRGB"
+    renderer="colorManagement: true; physicallyCorrectLights: true; antialias: true; alpha: true;"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-assets timeout="15000">
+      <img id="assetChassis" src="./assets/xray-chassis.png" crossorigin="anonymous" />
+      <img id="assetHud" src="./assets/hud-labels.png" crossorigin="anonymous" />
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-entity id="carTarget" mindar-image-target="targetIndex: 0">
+      <a-plane
+        id="xrayPlane"
+        position="0 0 0.015"
+        width="1"
+        height="0.469"
+        material="src: #xrayLiveCanvas; transparent: true; opacity: 0.94; shader: flat; side: double;">
+      </a-plane>
+      <a-plane
+        id="hudPlane"
+        position="0 0 0.085"
+        width="1"
+        height="0.469"
+        material="src: #assetHud; transparent: true; opacity: 1; shader: flat; side: double;">
+      </a-plane>
+    </a-entity>
+  </a-scene>
+
+  <script src="./js/ar-app.js"></script>
+</body>
+</html>
